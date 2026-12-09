@@ -1,6 +1,7 @@
 import "./lab.css";
 import { getActiveBrands, getModel } from "@/lib/brands-db";
 import { buildLab } from "@/lib/sponsor-lab";
+import { parseOccasion } from "@/lib/occasions";
 import LabView from "@/components/lab/lab-view";
 
 // Se calcula en cada visita para reflejar las ediciones de la base y las marcas elegidas.
@@ -12,8 +13,10 @@ export const metadata = {
 };
 
 export default async function LabPage({ searchParams }) {
-  const { marcas } = await searchParams;
+  const params = await searchParams;
+  const { marcas } = params;
   const selectedIds = typeof marcas === "string" ? marcas.split(",").map((id) => id.trim()).filter(Boolean) : [];
-  const lab = buildLab({ brands: getActiveBrands(), selectedIds, settings: getModel() });
-  return <LabView key={lab.selectedIds.join(",")} lab={lab} />;
+  const occasion = parseOccasion(params);
+  const lab = buildLab({ brands: getActiveBrands(), selectedIds, settings: getModel(), occasion });
+  return <LabView key={`${lab.selectedIds.join(",")}|${Object.values(occasion).join("|")}`} lab={lab} />;
 }

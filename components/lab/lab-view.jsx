@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BANDS, bandFor } from "@/lib/bands";
+import { AGE_TARGETS, AUDIENCE_LEVELS, CLIMATES, FIT_MIN, OCCASIONS, PLACES } from "@/lib/occasions";
 
 const MAX_SLOTS = 10;
 const FIELD_LABELS = {
@@ -140,6 +141,7 @@ function Slots({ lab, pending, onChange }) {
 
 function Overview({ lab, byId }) {
   const overall = bandFor(lab.summary.average);
+  const fit = lab.fitAverage != null ? bandFor(lab.fitAverage) : null;
   const counts = BANDS.map((band) => ({ ...band, count: lab.pairs.filter((pair) => bandFor(pair.score).key === band.key).length }));
   const { best, worst } = lab.summary;
   return (
@@ -150,6 +152,13 @@ function Overview({ lab, byId }) {
           <strong className={`lab-stat-value band-text-${overall.key}`}>{lab.summary.average}</strong>
           <strong className={`lab-pill band-${overall.key}`}>{overall.label}</strong>
         </div>
+        {fit && (
+          <div className="lab-stat lab-stat-main" title="Promedio de cómo encaja cada marca con la ocasión elegida arriba">
+            <h2>Encaje</h2>
+            <strong className={`lab-stat-value band-text-${fit.key}`}>{lab.fitAverage}</strong>
+            <strong className={`lab-pill band-${fit.key}`}>{fit.label}</strong>
+          </div>
+        )}
         <div className="lab-stat">
           <h3>Duplas en alta</h3>
           <strong className="lab-stat-value">{counts[0].count}<small> de {lab.pairs.length}</small></strong>
@@ -183,6 +192,108 @@ function Overview({ lab, byId }) {
   );
 }
 
+// Ocasión: para qué se juntan las marcas. Cambia el encaje de cada marca, el grupo ideal y las sugerencias.
+const OCCASION_FIELDS = [
+  ["ocasion", "Tipo de ocasión", OCCASIONS],
+  ["nivel", "Nivel del público", AUDIENCE_LEVELS],
+  ["clima", "Qué queremos transmitir", CLIMATES],
+  ["edades", "Edades del público", AGE_TARGETS],
+];
+
+function OccasionBar({ occasion, pending, onChange }) {
+  const type = OCCASIONS.find((item) => item.value === occasion.ocasion);
+  const level = AUDIENCE_LEVELS.find((item) => item.value === occasion.nivel);
+  return (
+    <section className={`occasion${pending ? " is-pending" : ""}`} aria-labelledby="occasion-title">
+      <h2 id="occasion-title">Ocasión</h2>
+      <div className="occasion-fields">
+        {OCCASION_FIELDS.map(([key, label, list]) => (
+          <label key={key} className="lab-pick-field">
+            <small>{label}</small>
+            <select value={occasion[key]} onChange={(event) => onChange({ ...occasion, [key]: event.target.value })}>
+              {list.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+      <div className="occasion-help">{type?.help} {level?.help}</div>
+    </section>
+  );
+}
+
+// Encaje de cada marca con la ocasión, de peor a mejor.
+function OccasionFit({ lab }) {
+  const rows = [...lab.candidates].sort((x, y) => x.fit.score - y.fit.score);
+  return (
+    <section className="lab-block" aria-labelledby="fit-title">
+      <div className="fit-head">
+        <h2 className="lab-block-title" id="fit-title">Encaje con la ocasión</h2>
+        {lab.fitAverage != null && <div className="fit-average">Promedio del grupo <Score value={lab.fitAverage} size="sm" /></div>}
+      </div>
+      <ul className="fit-list">
+        {rows.map((item) => {
+          const off = item.fit.score < FIT_MIN;
+          return (
+            <li key={item.id} className={off ? "is-off" : undefined}>
+              <div className="fit-name"><Logo item={item} size="sm" /><strong>{item.name}</strong></div>
+              <ul className="fit-factors" aria-label={`Encaje de ${item.name}`}>
+                {item.fit.factors.map((factor) => (
+                  <li key={factor.key} className={factor.value < 0.5 ? "is-low" : undefined}>
+                    <b>{factor.label}</b> {factor.note} · {Math.round(factor.value * 100)}
+                  </li>
+                ))}
+              </ul>
+              <div className="fit-score">
+                <Score value={item.fit.score} size="sm" />
+                {off && <small>Desentona</small>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="fit-note">El encaje mira si el rubro pertenece a esta ocasión (40%), si le habla al nivel de público buscado (25%), si transmite el clima elegido (20%) y si comparte las edades (15%). Un rubro que desentona deja a la marca por debajo de 60 aunque lo demás dé bien. Las marcas con menos de {FIT_MIN} no entran en el grupo ideal.</div>
+    </section>
+  );
+}
+
+// Marcas de la base para sumar: encajan con la ocasión y no compiten con ninguna de las elegidas.
+function Suggestions({ lab, place, full, onPlace, onAdd }) {
+  return (
+    <section className="lab-block" aria-labelledby="suggest-title">
+      <div className="fit-head">
+        <h2 className="lab-block-title" id="suggest-title">Marcas para sumar</h2>
+        <label className="lab-pick-field suggest-place">
+          <small>Dónde buscar</small>
+          <select value={place} onChange={(event) => onPlace(event.target.value)}>
+            {PLACES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {lab.suggestions.length ? (
+        <ol className="suggest-list">
+          {lab.suggestions.map((item) => (
+            <li key={item.id}>
+              <Logo item={item} size="sm" />
+              <div className="suggest-name">
+                <strong>{item.name}</strong>
+                <small>
+                  {item.subcategory} · {item.city} · peor dupla con {lab.candidates.find((candidate) => candidate.id === item.worst.id)?.name} ({item.worst.score})
+                  {item.alerts.length ? ` · ${item.alerts.join(", ")}` : ""}
+                </small>
+              </div>
+              <div className="suggest-metric"><small>Con el grupo</small><Score value={item.compatibility} size="sm" /></div>
+              <div className="suggest-metric"><small>Encaje</small><Score value={item.fit} size="sm" /></div>
+              <button type="button" className="ideal-use" disabled={full} onClick={() => onAdd(item.id)}>{full ? "Lab lleno" : "Sumar"}</button>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="fit-note">No hay marcas en ese lugar que encajen con la ocasión sin competir con las elegidas.</div>
+      )}
+    </section>
+  );
+}
+
 // Tamaño ideal del grupo: la mejor combinación posible para cada cantidad de marcas.
 function IdealGroup({ lab, byId, onUse }) {
   const { ideal, sizes, maxBrands, meetsTarget } = lab.ideal;
@@ -204,6 +315,7 @@ function IdealGroup({ lab, byId, onUse }) {
                 ? `Es el grupo más grande que sigue en alta: promedio ${String(ideal.average).replace(".", ",")}, ninguna dupla por debajo de 70 y nadie que compita entre sí.`
                 : `Ninguna combinación de 3 o más llega a alta sin duplas flojas. Esta es la más pareja sin competencia entre sí (promedio ${String(ideal.average).replace(".", ",")}).`}
               {fitsAboveCap ? ` La compatibilidad daría para más marcas, pero el tope por evento está en ${maxBrands} (se cambia en Ajustes).` : ""}
+              {lab.ideal.excluded.length ? ` Quedan afuera por no encajar con la ocasión: ${lab.ideal.excluded.map((id) => byId[id].name).join(", ")}.` : ""}
             </small>
           </div>
           {ideal.size < total && (
@@ -220,6 +332,7 @@ function IdealGroup({ lab, byId, onUse }) {
             <th scope="col">Mejor combinación</th>
             <th scope="col">Promedio</th>
             <th scope="col">Peor dupla</th>
+            <th scope="col">Encaje</th>
           </tr>
         </thead>
         <tbody>
@@ -232,6 +345,7 @@ function IdealGroup({ lab, byId, onUse }) {
               </td>
               <td><Score value={Math.round(option.average)} size="sm" /></td>
               <td><Score value={option.worst} size="sm" /></td>
+              <td><Score value={option.fit} size="sm" /></td>
             </tr>
           ))}
         </tbody>
@@ -631,9 +745,12 @@ export default function LabView({ lab }) {
   const detailRef = useRef(null);
   const tabRefs = useRef({});
 
-  const changeSelection = (ids) => {
-    startTransition(() => router.push(ids.length ? `${pathname}?marcas=${ids.join(",")}` : `${pathname}?marcas=`, { scroll: false }));
+  const navigate = (ids, occasion) => {
+    const query = new URLSearchParams({ marcas: ids.join(","), ...occasion }).toString().replace(/%2C/g, ",");
+    startTransition(() => router.push(`${pathname}?${query}`, { scroll: false }));
   };
+  const changeSelection = (ids) => navigate(ids, lab.occasion);
+  const changeOccasion = (occasion) => navigate(lab.selectedIds, occasion);
 
   const select = (next, scroll = false) => {
     setOrder(next);
@@ -657,6 +774,7 @@ export default function LabView({ lab }) {
   return (
     <div className="lab">
       <h1 className="sr-only">Lab de compatibilidad</h1>
+      <OccasionBar occasion={lab.occasion} pending={pending} onChange={changeOccasion} />
       <Slots lab={lab} pending={pending} onChange={changeSelection} />
 
       {!enough ? (
@@ -665,7 +783,17 @@ export default function LabView({ lab }) {
         <div className={pending ? "lab-content is-pending" : "lab-content"}>
           <Overview lab={lab} byId={byId} />
 
+          <OccasionFit lab={lab} />
+
           {lab.ideal && <IdealGroup lab={lab} byId={byId} onUse={changeSelection} />}
+
+          <Suggestions
+            lab={lab}
+            place={lab.occasion.donde}
+            full={lab.selectedIds.length >= MAX_SLOTS}
+            onPlace={(donde) => changeOccasion({ ...lab.occasion, donde })}
+            onAdd={(id) => changeSelection([...lab.selectedIds, id])}
+          />
 
           <section className="lab-grid" aria-label="Duplas">
             <div className="lab-block">
