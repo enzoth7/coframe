@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BANDS, bandFor } from "@/lib/bands";
 
-const MAX_SLOTS = 6;
+const MAX_SLOTS = 10;
 const FIELD_LABELS = {
   category: "Rubro", location: "Ubicación", scope: "Alcance", clientType: "Cliente", ages: "Edades",
   nse: "NSE", personality: "Arquetipo", values: "Valores", motivators: "Motivadores", tone: "Tono", objective: "Objetivo",
@@ -183,6 +183,63 @@ function Overview({ lab, byId }) {
   );
 }
 
+// Tamaño ideal del grupo: la mejor combinación posible para cada cantidad de marcas.
+function IdealGroup({ lab, byId, onUse }) {
+  const { ideal, sizes, maxBrands, meetsTarget } = lab.ideal;
+  const total = lab.candidates.length;
+  const fitsAboveCap = sizes.some((option) => option.size > maxBrands && option.average >= 80 && option.worst >= 70 && !option.rivals);
+  return (
+    <section className="lab-block lab-ideal" aria-labelledby="ideal-title">
+      <h2 className="lab-block-title" id="ideal-title">Tamaño ideal del grupo</h2>
+      {ideal ? (
+        <div className="ideal-head">
+          <strong className="ideal-number">{ideal.size}<small>{ideal.size === 1 ? " marca" : " marcas"}</small></strong>
+          <div className="ideal-text">
+            <div className="ideal-logos">
+              {ideal.members.map((id) => <Logo key={id} item={byId[id]} size="sm" />)}
+              <b>{ideal.members.map((id) => byId[id].name).join(", ")}</b>
+            </div>
+            <small>
+              {meetsTarget
+                ? `Es el grupo más grande que sigue en alta: promedio ${String(ideal.average).replace(".", ",")}, ninguna dupla por debajo de 70 y nadie que compita entre sí.`
+                : `Ninguna combinación de 3 o más llega a alta sin duplas flojas. Esta es la más pareja sin competencia entre sí (promedio ${String(ideal.average).replace(".", ",")}).`}
+              {fitsAboveCap ? ` La compatibilidad daría para más marcas, pero el tope por evento está en ${maxBrands} (se cambia en Ajustes).` : ""}
+            </small>
+          </div>
+          {ideal.size < total && (
+            <button type="button" className="ideal-use" onClick={() => onUse(ideal.members)}>Quedarme con este grupo</button>
+          )}
+        </div>
+      ) : (
+        <div className="ideal-head">Todas las combinaciones de 3 o más tienen marcas que compiten entre sí. Sacá una de cada dupla con competencia.</div>
+      )}
+      <table className="ideal-table">
+        <thead>
+          <tr>
+            <th scope="col">Marcas</th>
+            <th scope="col">Mejor combinación</th>
+            <th scope="col">Promedio</th>
+            <th scope="col">Peor dupla</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sizes.map((option) => (
+            <tr key={option.size} className={option.size === ideal?.size ? "is-ideal" : undefined}>
+              <th scope="row">{option.size}{option.size > maxBrands ? <small> pasa el tope</small> : null}</th>
+              <td>
+                {option.members.map((id) => byId[id].name).join(", ")}
+                {option.rivals > 0 && <em className="ideal-rivals"><AlertIcon /> {option.rivals === 1 ? "1 dupla compite" : `${option.rivals} duplas compiten`}</em>}
+              </td>
+              <td><Score value={Math.round(option.average)} size="sm" /></td>
+              <td><Score value={option.worst} size="sm" /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function AlertIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -255,7 +312,7 @@ function Dissonance({ lab, byId }) {
 
 function Matrix({ candidates, byKey, selected, onSelect }) {
   return (
-    <div className="lab-matrix-wrap">
+    <div className={`lab-matrix-wrap${candidates.length > 7 ? " is-dense" : ""}`}>
       <table className="lab-matrix">
         <caption className="sr-only">Compatibilidad entre las marcas elegidas. Elegí una celda para ver el detalle.</caption>
         <thead>
@@ -299,7 +356,7 @@ const COMPARE_ROWS = [
   ["Arquetipo", (item) => item.archetype.primary, "El arquetipo principal de la marca (uno de los 12 de Jung): cómo se comporta y qué le promete a su público. Suele ser lo que más pesa en la compatibilidad (ver Ajustes)."],
   ["Arquetipo secundario", (item) => item.archetype.secondary, "El segundo arquetipo más fuerte. Matiza la personalidad principal y también cuenta al medir afinidad."],
   ["Rubro", (item) => item.profile.category, "La categoría del negocio. Dos rubros complementarios (por ejemplo Alimentos y Bebidas) suman más que dos del mismo rubro."],
-  ["Subrubro", (item) => item.subcategory, "Qué vende concretamente la marca dentro de su rubro. Es informativo: no entra en el puntaje."],
+  ["Subrubro", (item) => item.subcategory, "Qué vende concretamente la marca dentro de su rubro. Mismo subrubro es competencia directa y subrubros que pelean por el mismo consumo (por ejemplo cerveza artesanal y bar cervecero) son competencia cercana: las dos restan puntos (se ajusta en Ajustes)."],
   ["Ciudad", (item) => item.city, "Dónde opera la marca. Dos marcas de la misma ciudad suman puntos extra de cercanía (se ajusta en Ajustes)."],
   ["Tamaño", (item) => item.scale, "Calculado automáticamente con los seguidores de Instagram y la facturación: Micro, Pequeña, Mediana, Grande o Muy grande. Si la diferencia es de 3 escalones o más, aparece la alerta de escala despareja."],
   ["Seguidores en IG", (item) => item.brand.followersBucket, "Rango de seguidores de la cuenta principal de Instagram, tal como está cargado en la Base de datos."],
@@ -453,6 +510,13 @@ function PairDetail({ pair, order, byId }) {
             <strong className="lab-factor-value">{Math.round(factor.value * 100)}</strong>
           </li>
         ))}
+        {pair.penalty > 0 && (
+          <li className="lab-factor-penalty">
+            <div className="lab-factor-label">Competencia<small>{pair.competition === "direct" ? "mismo subrubro" : "subrubros rivales"}</small></div>
+            <div />
+            <strong className="lab-factor-value">−{Math.round(pair.penalty)}</strong>
+          </li>
+        )}
         {pair.location > 0 && (
           <li>
             <div className="lab-factor-label">Bonus por cercanía<small>{insights.sameCity ? "misma ciudad" : "ambas en Uruguay"}</small></div>
@@ -600,6 +664,8 @@ export default function LabView({ lab }) {
       ) : (
         <div className={pending ? "lab-content is-pending" : "lab-content"}>
           <Overview lab={lab} byId={byId} />
+
+          {lab.ideal && <IdealGroup lab={lab} byId={byId} onUse={changeSelection} />}
 
           <section className="lab-grid" aria-label="Duplas">
             <div className="lab-block">

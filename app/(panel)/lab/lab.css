@@ -203,7 +203,7 @@
 /* Los 6 espacios de marcas */
 .slots {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 24px;
   transition: opacity 150ms ease-out;
@@ -316,7 +316,8 @@
   box-shadow: 0 16px 40px rgb(17 17 17 / 16%);
 }
 
-.slot:nth-child(n + 5) .slot-popover {
+.slot:nth-child(5n) .slot-popover,
+.slot:nth-child(5n - 1) .slot-popover {
   right: 0;
   left: auto;
 }
@@ -996,7 +997,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .slot:nth-child(n + 5) .slot-popover {
+  .slot:nth-child(5n) .slot-popover,
+  .slot:nth-child(5n - 1) .slot-popover {
     right: auto;
     left: 0;
   }
@@ -1434,5 +1436,176 @@
 @media (prefers-reduced-motion: reduce) {
   .dis-tip {
     transition: none;
+  }
+}
+
+/* Matriz con muchas marcas: celdas más chicas y scroll horizontal si no entra */
+.lab-matrix-wrap {
+  overflow-x: auto;
+}
+
+.lab-matrix-wrap.is-dense .lab-matrix {
+  border-spacing: 3px;
+}
+
+.lab-matrix-wrap.is-dense .lab-matrix th,
+.lab-matrix-wrap.is-dense .lab-matrix td {
+  width: 40px;
+  height: 40px;
+}
+
+.lab-matrix-wrap.is-dense .lab-logo-sm {
+  width: 32px;
+  height: 32px;
+}
+
+.lab-matrix-wrap.is-dense .lab-cell {
+  font-size: 0.875rem;
+}
+
+.lab-factor-penalty .lab-factor-value {
+  color: var(--band-muy-baja);
+}
+
+/* Tamaño ideal del grupo */
+.ideal-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+
+.ideal-number {
+  flex: none;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ideal-number small {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ideal-text {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ideal-text > small {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.ideal-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ideal-logos b {
+  margin-left: 4px;
+  font-weight: 600;
+}
+
+.ideal-use {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--white);
+  font-weight: 600;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.ideal-use:hover {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.ideal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.ideal-table th,
+.ideal-table td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ideal-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.ideal-table tbody th {
+  width: 90px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.ideal-table tbody th small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.ideal-table td:nth-child(3),
+.ideal-table td:nth-child(4),
+.ideal-table thead th:nth-child(3),
+.ideal-table thead th:nth-child(4) {
+  width: 96px;
+  text-align: center;
+}
+
+.ideal-table tr.is-ideal {
+  background: var(--blue-soft);
+}
+
+.ideal-table tr.is-ideal th {
+  color: var(--blue);
+}
+
+.ideal-rivals {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  color: var(--band-muy-baja);
+  background: var(--band-muy-baja-soft);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.ideal-rivals svg {
+  width: 12px;
+  height: 12px;
+}
+
+@media (max-width: 760px) {
+  .ideal-head {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .ideal-table thead th:nth-child(4),
+  .ideal-table td:nth-child(4) {
+    display: none;
   }
 }

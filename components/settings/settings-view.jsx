@@ -34,6 +34,8 @@ export default function SettingsView({ initialSettings, writable }) {
 
   const setWeight = (key, value) => setDraft((current) => ({ ...current, weights: { ...current.weights, [key]: Math.max(0, Math.min(100, value)) } }));
   const setBonus = (key, value) => setDraft((current) => ({ ...current, locationBonus: { ...current.locationBonus, [key]: Math.max(0, Math.min(30, value)) } }));
+  const setPenalty = (key, value) => setDraft((current) => ({ ...current, competitionPenalty: { ...current.competitionPenalty, [key]: Math.max(0, Math.min(60, value)) } }));
+  const setMaxBrands = (value) => setDraft((current) => ({ ...current, maxBrands: Math.max(2, Math.min(10, Math.round(value))) }));
 
   const showToast = (message) => {
     setToast(message);
@@ -122,6 +124,51 @@ export default function SettingsView({ initialSettings, writable }) {
             <input className="weight-range" type="range" min={0} max={30} value={draft.locationBonus.uruguay} disabled={!writable} aria-label="Bonus por estar ambas en Uruguay" onChange={(event) => setBonus("uruguay", Number(event.target.value))} />
             <NumberField id="b-country" value={draft.locationBonus.uruguay} max={30} disabled={!writable} onChange={(value) => setBonus("uruguay", value)} />
             <strong className="weight-share">+{draft.locationBonus.uruguay}</strong>
+          </li>
+        </ul>
+      </section>
+
+      <section className="settings-block" aria-labelledby="penalty-title">
+        <header className="settings-head">
+          <h2 id="penalty-title">Penalización por competencia</h2>
+          <div>Puntos que se restan al puntaje final cuando las dos marcas le venden lo mismo al mismo cliente. Ningún atributo compensa que se pisen en un evento.</div>
+        </header>
+        <ul className="weights-list">
+          <li>
+            <div className="weight-info">
+              <label htmlFor="c-direct">Competencia directa</label>
+              <small>Mismo subrubro: por ejemplo dos cervecerías artesanales.</small>
+            </div>
+            <input className="weight-range" type="range" min={0} max={60} value={draft.competitionPenalty.direct} disabled={!writable} aria-label="Penalización por competencia directa" onChange={(event) => setPenalty("direct", Number(event.target.value))} />
+            <NumberField id="c-direct" value={draft.competitionPenalty.direct} max={60} disabled={!writable} onChange={(value) => setPenalty("direct", value)} />
+            <strong className="weight-share">−{draft.competitionPenalty.direct}</strong>
+          </li>
+          <li>
+            <div className="weight-info">
+              <label htmlFor="c-close">Competencia cercana</label>
+              <small>Subrubros distintos que pelean por el mismo consumo: cerveza artesanal, cerveza industrial y bares cerveceros; gaseosas y energizantes; ropa común y deportiva, etc.</small>
+            </div>
+            <input className="weight-range" type="range" min={0} max={60} value={draft.competitionPenalty.close} disabled={!writable} aria-label="Penalización por competencia cercana" onChange={(event) => setPenalty("close", Number(event.target.value))} />
+            <NumberField id="c-close" value={draft.competitionPenalty.close} max={60} disabled={!writable} onChange={(value) => setPenalty("close", value)} />
+            <strong className="weight-share">−{draft.competitionPenalty.close}</strong>
+          </li>
+        </ul>
+      </section>
+
+      <section className="settings-block" aria-labelledby="size-title">
+        <header className="settings-head">
+          <h2 id="size-title">Marcas por evento</h2>
+          <div>Tope para el tamaño ideal del grupo en el Lab. Aunque la compatibilidad dé para más, por encima de este número cada marca pierde protagonismo en el evento.</div>
+        </header>
+        <ul className="weights-list">
+          <li>
+            <div className="weight-info">
+              <label htmlFor="m-brands">Máximo de marcas</label>
+              <small>Entre 2 y 10, que es lo que entra en el Lab.</small>
+            </div>
+            <input className="weight-range" type="range" min={2} max={10} value={draft.maxBrands} disabled={!writable} aria-label="Máximo de marcas por evento" onChange={(event) => setMaxBrands(Number(event.target.value))} />
+            <NumberField id="m-brands" value={draft.maxBrands} max={10} disabled={!writable} onChange={setMaxBrands} />
+            <strong className="weight-share">{draft.maxBrands}</strong>
           </li>
         </ul>
       </section>
